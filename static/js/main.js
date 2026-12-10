@@ -3,6 +3,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const state = { keys: null, selected: { type: 'owner' }, format: 'decimal', inputFormat: 'decimal', executions: {} };
 let toastTimer;
+let executionSequence = 0;
 
 async function api(url, options = {}) {
   const response = await fetch(url, { headers: { 'Content-Type': 'application/json' }, ...options });
@@ -159,19 +160,36 @@ function renderCalculationRows(mode, runState) {
     const character = mode === 'encrypt' ? item.character : String.fromCharCode(item.output);
     const eOrD = mode === 'encrypt' ? 'e' : 'd';
     const complete = index < runState.completed;
+    const expanded = complete
+      ? runState.expandedCharacters.has(index)
+      : true;
     const reachedLines = complete ? calculationLines(mode, item) : calculationLines(mode, item).slice(0, runState.visibleLines);
     const detail = reachedLines.map(line => `<div class="numbered"><span class="line-number">${line.number}</span><span>${line.text}</span></div>`).join('');
     const finalResult = complete ? `<div class="result-line">${mode === 'encrypt' ? 'C' : `M = ${item.output} → ASCII '${escapeHtml(character)}'`} = ${item.output}</div>` : '';
     const headerResult = complete
       ? `${mode === 'encrypt' ? 'C' : 'M'} = ${item.output} ✓`
       : `Calculating…`;
-    return `<div class="calculation-row ${complete ? 'done' : 'current expanded'}" data-index="${index}"><div class="calc-toggle"><span class="calc-arrow">${complete ? '›' : '⌄'}</span><strong>Character ${item.index}: '${escapeHtml(character)}' &nbsp; (${mode === 'encrypt' ? 'M' : 'C'} = ${item.input})</strong><span class="calc-result">${headerResult}</span></div><div class="calc-details"><div class="numbered"><span class="line-number">—</span><span>${mode === 'encrypt' ? 'Public' : 'Private'} exponent ${eOrD} = ${item.power.exponent}; modulus n = ${item.power.modulus}</span></div>${detail}${finalResult}</div></div>`;
+    return `<div class="calculation-row ${complete ? 'done' : 'current'} ${expanded ? 'expanded' : ''}" data-index="${index}"><button type="button" class="calc-toggle" aria-expanded="${expanded}" data-completed="${complete}"><span class="calc-arrow">${expanded ? '⌄' : '›'}</span><strong>Character ${item.index}: '${escapeHtml(character)}' &nbsp; (${mode === 'encrypt' ? 'M' : 'C'} = ${item.input})</strong><span class="calc-result">${headerResult}</span></button><div class="calc-details"><div class="numbered"><span class="line-number">—</span><span>${mode === 'encrypt' ? 'Public' : 'Private'} exponent ${eOrD} = ${item.power.exponent}; modulus n = ${item.power.modulus}</span></div>${detail}${finalResult}</div></div>`;
   }).join('');
+  $$('.calc-toggle', container).forEach(button => {
+    if (button.dataset.completed !== 'true') return;
+    button.addEventListener('click', () => {
+      const index = Number(button.closest('.calculation-row').dataset.index);
+      const expanded = !runState.expandedCharacters.has(index);
+      if (expanded) runState.expandedCharacters.add(index);
+      else runState.expandedCharacters.delete(index);
+      button.parentElement.classList.toggle('expanded', expanded);
+      button.setAttribute('aria-expanded', String(expanded));
+      $('.calc-arrow', button).textContent = expanded ? '⌄' : '›';
+    });
+  });
 }
 
-function setExecutionControls(mode, running, paused) {
-  const run = $(`#run-${mode}`), pause = $(`#pause-${mode}`), step = $(`#step-${mode}`), reset = $(`#reset-${mode}`);
-  run.disabled = running; pause.disabled = !running; step.disabled = !running; reset.disabled = !running;
+function setExecutionControls(mode, running, paused, hasExecution = running) {
+  const run = $(`#run-${mode}`), pause = $(`#pause-${mode}`), step = $(`#step-${mode}`);
+  const cancel = $(`#cancel-${mode}`), complete = $(`#complete-${mode}`), reset = $(`#reset-${mode}`);
+  run.disabled = running; pause.disabled = !running; step.disabled = !running;
+  cancel.disabled = !running; complete.disabled = !running; reset.disabled = !hasExecution;
   pause.textContent = paused ? '▶  Resume' : 'Ⅱ  Pause';
 }
 function updateExecution(mode) {
@@ -183,7 +201,7 @@ function updateExecution(mode) {
   $('.position', workspace).textContent = `Character ${current} of ${total}`;
   $('.percent', workspace).textContent = `${Math.floor(completed / total * 100)}%`;
   $('.progress-fill', workspace).style.width = `${completed / total * 100}%`;
-  $('.status', workspace).textContent = completed === total ? 'Complete' : runState.paused ? 'Paused' : 'Executing…';
+  $('.status', workspace).textContent = runState.cancelled ? 'Cancelled' : completed === total ? 'Completed' : runState.paused ? 'Paused' : 'Executing…';
   renderCalculationRows(mode, runState);
   if (mode === 'encrypt') {
     const visible = runState.result.values.slice(0, completed);
@@ -196,13 +214,26 @@ function updateExecution(mode) {
     $('#decrypt-output').textContent = visible || 'Recovered text appears as each value is processed.';
     $('#plain-progress').textContent = JSON.stringify(visible);
   }
-  setExecutionControls(mode, true, runState.paused);
-  if (completed === total) { runState.paused = true; setExecutionControls(mode, false, true); $('.status', workspace).textContent = 'Complete'; toast(mode === 'decrypt' ? 'Decryption complete.' : 'Encryption complete.'); }
+  if (runState.cancelled || completed === total) {
+    runState.paused = true;
+    clearTimeout(runState.timer);
+    runState.timer = null;
+    setExecutionControls(mode, false, true, true);
+    if (completed === total && !runState.completionNotified) {
+      runState.completionNotified = true;
+      toast(mode === 'decrypt' ? 'Decryption completed.' : 'Encryption completed.');
+    }
+  } else {
+    setExecutionControls(mode, true, runState.paused);
+  }
 }
 function advanceOne(mode) {
   const runState = state.executions[mode]; if (!runState || runState.completed >= runState.calculations.length) return;
+  if (runState.cancelled) return;
   const item = runState.calculations[runState.completed];
   if (!runState.characterStarted) {
+    // Opening the next character starts a fresh accordion section.
+    runState.expandedCharacters.clear();
     runState.characterStarted = true;
     runState.visibleLines = 1;
   } else {
@@ -216,10 +247,14 @@ function advanceOne(mode) {
   }
   updateExecution(mode);
 }
-function tick(mode) {
-  const runState = state.executions[mode]; if (!runState || runState.paused || runState.completed >= runState.calculations.length) return;
+function tick(mode, runId) {
+  const runState = state.executions[mode];
+  if (!runState || (runId !== undefined && runState.id !== runId) || runState.cancelled || runState.paused || runState.completed >= runState.calculations.length) return;
   advanceOne(mode);
-  if (!runState.paused && runState.completed < runState.calculations.length) runState.timer = setTimeout(() => tick(mode), runState.speed);
+  if (!runState.cancelled && !runState.paused && runState.completed < runState.calculations.length) {
+    const currentRunId = runState.id;
+    runState.timer = setTimeout(() => tick(mode, currentRunId), runState.speed);
+  }
 }
 async function runExecution(mode) {
   const workspace = $(`#view-${mode}`);
@@ -256,10 +291,10 @@ async function runExecution(mode) {
       $('#decrypt-params').innerHTML = `Private key parameters: &nbsp; d = <b>${state.keys.owner.d}</b> &nbsp; n = <b>${state.keys.owner.n}</b>`;
     }
     const speed = Number($('.speed', workspace).value);
-    state.executions[mode] = { result, calculations, completed: 0, characterStarted: false, visibleLines: 0, paused: false, speed, timer: null };
+    state.executions[mode] = { id: ++executionSequence, result, calculations, completed: 0, characterStarted: false, visibleLines: 0, expandedCharacters: new Set(), paused: false, cancelled: false, completionNotified: false, speed, timer: null };
     if (mode === 'encrypt') { $('#encrypt-output').textContent = 'Encrypting…'; $('#cipher-progress').textContent = '[…]'; }
     else { $('#decrypt-output').textContent = 'Decrypting…'; $('#plain-progress').textContent = '"…"'; }
-    updateExecution(mode); tick(mode);
+    updateExecution(mode); tick(mode, state.executions[mode].id);
   } catch (error) {
     $('.status', workspace).textContent = 'Ready';
     if (mode === 'encrypt') {
@@ -276,20 +311,42 @@ async function runExecution(mode) {
   }
 }
 function pauseExecution(mode) {
-  const runState = state.executions[mode]; if (!runState) return;
-  runState.paused = !runState.paused; clearTimeout(runState.timer); updateExecution(mode);
-  if (!runState.paused) runState.timer = setTimeout(() => tick(mode), runState.speed);
+  const runState = state.executions[mode]; if (!runState || runState.cancelled || runState.completed >= runState.calculations.length) return;
+  runState.paused = !runState.paused; clearTimeout(runState.timer); runState.timer = null; updateExecution(mode);
+  if (!runState.paused) {
+    const runId = runState.id;
+    runState.timer = setTimeout(() => tick(mode, runId), runState.speed);
+  }
 }
 function stepExecution(mode) {
-  const runState = state.executions[mode]; if (!runState) return;
-  runState.paused = true; clearTimeout(runState.timer); advanceOne(mode);
+  const runState = state.executions[mode]; if (!runState || runState.cancelled || runState.completed >= runState.calculations.length) return;
+  runState.paused = true; clearTimeout(runState.timer); runState.timer = null; advanceOne(mode);
+}
+function cancelExecution(mode) {
+  const runState = state.executions[mode]; if (!runState || runState.cancelled || runState.completed >= runState.calculations.length) return;
+  clearTimeout(runState.timer);
+  runState.timer = null;
+  runState.paused = true;
+  runState.cancelled = true;
+  updateExecution(mode);
+}
+function completeExecution(mode) {
+  const runState = state.executions[mode]; if (!runState || runState.cancelled || runState.completed >= runState.calculations.length) return;
+  clearTimeout(runState.timer);
+  runState.timer = null;
+  runState.paused = true;
+  runState.characterStarted = false;
+  runState.visibleLines = 0;
+  runState.completed = runState.calculations.length;
+  runState.expandedCharacters.clear();
+  updateExecution(mode);
 }
 function resetExecution(mode) {
   const runState = state.executions[mode]; if (!runState) return;
   runState.paused = true; clearTimeout(runState.timer);
   state.executions[mode] = null;
   const workspace = $(`#view-${mode}`);
-  setExecutionControls(mode, false, true);
+  setExecutionControls(mode, false, true, false);
   $('.position', workspace).textContent = 'Character 0 of 0';
   $('.percent', workspace).textContent = '0%';
   $('.progress-fill', workspace).style.width = '0%';
@@ -328,6 +385,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   for (const mode of ['encrypt', 'decrypt']) {
     $(`#pause-${mode}`).addEventListener('click', () => pauseExecution(mode));
     $(`#step-${mode}`).addEventListener('click', () => stepExecution(mode));
+    $(`#cancel-${mode}`).addEventListener('click', () => cancelExecution(mode));
+    $(`#complete-${mode}`).addEventListener('click', () => completeExecution(mode));
     $(`#reset-${mode}`).addEventListener('click', () => resetExecution(mode));
     $('.speed', $(`#view-${mode}`)).addEventListener('change', event => { if (state.executions[mode]) state.executions[mode].speed = Number(event.target.value); });
   }

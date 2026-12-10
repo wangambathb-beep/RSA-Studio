@@ -41,10 +41,17 @@ def run_execution():
     try:
         owner_key = database.get_owner_key()
         recipient = None
-        if mode == "encrypt" and data.get("recipient_id"):
-            recipient = database.get_friend(data["recipient_id"])
-            if not recipient:
-                raise RSAError("That saved recipient could not be found.")
+        recipient_id = data.get("recipient_id")
+        if mode == "encrypt" and recipient_id:
+            if str(recipient_id) == "owner":
+                if not owner_key:
+                    raise RSAError("Generate your keys before encrypting for yourself.")
+                recipient = {"id": "owner", "name": "My Key (You)",
+                             "e": owner_key["e"], "n": owner_key["n"]}
+            else:
+                recipient = database.get_friend(recipient_id)
+                if not recipient:
+                    raise RSAError("That saved recipient could not be found.")
         result = RUN_EXECUTION_CONTROLLER(mode, data, owner_key=owner_key,
                                          recipient_key=recipient)
         if recipient:

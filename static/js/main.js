@@ -65,6 +65,44 @@ function selectedRecipient() {
   const friend = state.keys.friends.find(item => String(item.id) === value);
   return friend ? { type: 'friend', ...friend } : { type: 'owner' };
 }
+function updateMathSetup(mode, selectedKey = null) {
+  const runState = state.executions[mode];
+  if (mode === 'encrypt') {
+    if (!selectedKey) {
+      const selected = selectedRecipient();
+      selectedKey = selected.type === 'friend'
+        ? selected
+        : state.keys?.owner;
+    }
+    $('#encrypt-variable-e').textContent = selectedKey?.e ?? '—';
+    $('#encrypt-variable-n').textContent = selectedKey?.n ?? '—';
+    const item = runState?.characterStarted
+      ? runState.calculations[runState.completed]
+      : runState?.completed
+        ? runState.calculations[runState.completed - 1]
+        : null;
+    $('#encrypt-variable-m').textContent = item ? `M = ${item.input} (ASCII)` : 'Changes per character';
+    const cipher = item && (runState.completed > item.index - 1 || runState.completed === runState.calculations.length)
+      ? runState.result.values[item.index - 1]
+      : null;
+    $('#encrypt-variable-c').textContent = cipher === null ? 'To be calculated' : `C = ${cipher}`;
+    return;
+  }
+
+  selectedKey = selectedKey || state.keys?.owner;
+  $('#decrypt-variable-d').textContent = selectedKey?.d ?? '—';
+  $('#decrypt-variable-n').textContent = selectedKey?.n ?? '—';
+  const item = runState?.characterStarted
+    ? runState.calculations[runState.completed]
+    : runState?.completed
+      ? runState.calculations[runState.completed - 1]
+      : null;
+  $('#decrypt-variable-c').textContent = item ? `C = ${item.input}` : 'Changes per character';
+  const message = item && (runState.completed > item.index - 1 || runState.completed === runState.calculations.length)
+    ? item.output
+    : null;
+  $('#decrypt-variable-m').textContent = message === null ? 'To be calculated' : `M = ${message} (ASCII)`;
+}
 function renderKeyDetail() {
   const owner = state.selected.type === 'owner';
   const friend = owner ? null : state.keys.friends.find(item => item.id === state.selected.id);
@@ -106,6 +144,8 @@ function updateWorkspaceKeys() {
     $('#encrypt-params').textContent = 'No owner key generated yet. Create your keys in Key Management.';
     $('#decrypt-params').textContent = 'No private key available. Create your keys in Key Management.';
   }
+  updateMathSetup('encrypt');
+  updateMathSetup('decrypt');
 }
 
 async function generateKeys() {
@@ -137,14 +177,26 @@ function calculationLines(mode, item) {
   const power = item.power;
   const character = mode === 'encrypt' ? item.character : String.fromCharCode(item.output);
   const exponentName = mode === 'encrypt' ? 'e' : 'd';
+  const resultSymbol = mode === 'encrypt' ? 'C' : 'M';
+  const given = mode === 'encrypt'
+    ? `M = ${item.input} (ASCII value of '${escapeHtml(character)}')`
+    : `C = ${item.input} (ciphertext value)`;
   return [
-    { number: '01', text: `Input ${mode === 'encrypt' ? `character '${escapeHtml(character)}'` : `ciphertext C = ${item.input}`} → ${mode === 'encrypt' ? 'M' : 'C'} = ${item.input}` },
-    { number: '02', text: `Exponent ${exponentName} = ${power.exponent} = ${power.binary}₂ (binary decomposition)` },
+    { kind: 'given', number: '01', label: 'Given', formula: given, technical: given },
+    { kind: 'substitution', number: '02', label: 'Substitution', formula: `${resultSymbol} = ${item.input}<sup>${power.exponent}</sup> mod ${power.modulus}`, technical: `${resultSymbol} = ${item.input}^${power.exponent} mod ${power.modulus}` },
+    { kind: 'binary', number: '03', label: 'Binary decomposition', formula: `${exponentName} = ${power.exponent} = ${power.binary}<sub>2</sub>`, technical: `${exponentName} = ${power.exponent} = ${power.binary} (binary)` },
     ...power.steps.map((step, stepIndex) => ({
-      number: String(stepIndex + 3).padStart(2, '0'),
-      text: `${step.operation}${step.squared_power !== undefined ? `; square → ${step.squared_power}` : ''}`
+      kind: 'operation',
+      number: String(stepIndex + 4).padStart(2, '0'),
+      bit: step.bit,
+      bitIndex: step.bit_index,
+      basePower: step.power,
+      operation: step.operation,
+      result: step.accumulator_after,
+      nextPower: step.squared_power,
+      technical: `${step.operation}${step.squared_power !== undefined ? `; square → ${step.squared_power}` : ''}`
     })),
-    { number: String(power.steps.length + 3).padStart(2, '0'), text: `Final result = ${item.output}`, result: true }
+    { kind: 'answer', number: String(power.steps.length + 4).padStart(2, '0'), label: 'Final answer', formula: mode === 'encrypt' ? `C = ${item.output}` : `M = ${item.output} (ASCII '${escapeHtml(character)}')`, technical: `${resultSymbol} = ${item.output}` }
   ];
 }
 
@@ -158,31 +210,53 @@ function renderCalculationRows(mode, runState) {
   }
   container.innerHTML = calculations.slice(0, visibleCount).map((item, index) => {
     const character = mode === 'encrypt' ? item.character : String.fromCharCode(item.output);
-    const eOrD = mode === 'encrypt' ? 'e' : 'd';
     const complete = index < runState.completed;
     const expanded = complete
       ? runState.expandedCharacters.has(index)
       : true;
-    const reachedLines = complete ? calculationLines(mode, item) : calculationLines(mode, item).slice(0, runState.visibleLines);
-    const detail = reachedLines.map(line => `<div class="numbered"><span class="line-number">${line.number}</span><span>${line.text}</span></div>`).join('');
-    const finalResult = complete ? `<div class="result-line">${mode === 'encrypt' ? 'C' : `M = ${item.output} → ASCII '${escapeHtml(character)}'`} = ${item.output}</div>` : '';
-    const headerResult = complete
-      ? `${mode === 'encrypt' ? 'C' : 'M'} = ${item.output} ✓`
-      : `Calculating…`;
-    return `<div class="calculation-row ${complete ? 'done' : 'current'} ${expanded ? 'expanded' : ''}" data-index="${index}"><button type="button" class="calc-toggle" aria-expanded="${expanded}" data-completed="${complete}"><span class="calc-arrow">${expanded ? '⌄' : '›'}</span><strong>Character ${item.index}: '${escapeHtml(character)}' &nbsp; (${mode === 'encrypt' ? 'M' : 'C'} = ${item.input})</strong><span class="calc-result">${headerResult}</span></button><div class="calc-details"><div class="numbered"><span class="line-number">—</span><span>${mode === 'encrypt' ? 'Public' : 'Private'} exponent ${eOrD} = ${item.power.exponent}; modulus n = ${item.power.modulus}</span></div>${detail}${finalResult}</div></div>`;
+    const lines = calculationLines(mode, item);
+    const reachedLines = complete ? lines : lines.slice(0, runState.visibleLines);
+    const given = reachedLines.find(line => line.kind === 'given');
+    const substitution = reachedLines.find(line => line.kind === 'substitution');
+    const binary = reachedLines.find(line => line.kind === 'binary');
+    const operations = reachedLines.filter(line => line.kind === 'operation');
+    const answer = reachedLines.find(line => line.kind === 'answer');
+    const resultLabel = complete
+      ? (mode === 'encrypt' ? `C = ${item.output}` : `M = ${item.output}`)
+      : 'In progress';
+    const operationRows = operations.map(line => `<tr><td class="step-cell">${line.number}</td><td><span class="bit-label">Bit ${line.bitIndex}: ${line.bit}</span><span class="operation-text">${escapeHtml(line.operation)}</span>${line.nextPower !== undefined ? `<span class="square-text">${line.basePower}<sup>2</sup> mod ${item.power.modulus} = ${line.nextPower}</span>` : ''}</td><td class="operation-result">${line.result}</td></tr>`).join('');
+    const table = operations.length ? `<section class="math-phase"><h4>Repeated squaring</h4><div class="math-table-wrap"><table class="math-steps-table"><thead><tr><th>Step</th><th>Mathematical operation</th><th>Result</th></tr></thead><tbody>${operationRows}</tbody></table></div></section>` : '';
+    const solution = `<div class="solution-content">${given ? `<section class="math-phase"><h4>Given</h4><p class="equation-line">${given.formula}</p></section>` : ''}${substitution ? `<section class="math-phase"><h4>Substitution</h4><p class="equation-line">${substitution.formula}</p></section>` : ''}${binary ? `<section class="math-phase"><h4>Binary decomposition</h4><p class="equation-line">${binary.formula}</p></section>` : ''}${table}${answer ? `<div class="final-answer"><span>Final answer</span><strong>${answer.formula}</strong></div>` : ''}</div>`;
+    return `<article class="solution-character ${complete ? 'completed' : 'current'} ${expanded ? 'expanded' : ''}" data-index="${index}"><button type="button" class="solution-toggle" aria-expanded="${expanded}" data-completed="${complete}"><span class="solution-chevron">${expanded ? '▾' : '▸'}</span><span class="solution-heading">CHARACTER ${item.index} <span class="character-mark">— '${escapeHtml(character)}'</span></span><span class="solution-result">${resultLabel}${complete ? ' ✓' : ''}</span></button><div class="solution-body">${solution}</div></article>`;
   }).join('');
-  $$('.calc-toggle', container).forEach(button => {
+  $$('.solution-toggle', container).forEach(button => {
     if (button.dataset.completed !== 'true') return;
     button.addEventListener('click', () => {
-      const index = Number(button.closest('.calculation-row').dataset.index);
+      const index = Number(button.closest('.solution-character').dataset.index);
       const expanded = !runState.expandedCharacters.has(index);
       if (expanded) runState.expandedCharacters.add(index);
       else runState.expandedCharacters.delete(index);
       button.parentElement.classList.toggle('expanded', expanded);
       button.setAttribute('aria-expanded', String(expanded));
-      $('.calc-arrow', button).textContent = expanded ? '⌄' : '›';
+      $('.solution-chevron', button).textContent = expanded ? '▾' : '▸';
     });
   });
+}
+
+function renderTechnicalRows(mode, runState) {
+  const container = $(`#technical-${mode}-rows`);
+  const visibleCount = runState.completed + (runState.characterStarted ? 1 : 0);
+  if (!visibleCount) {
+    container.innerHTML = '<p class="empty-state">Technical steps appear as execution reaches each character.</p>';
+    return;
+  }
+  container.innerHTML = runState.calculations.slice(0, visibleCount).map((item, index) => {
+    const complete = index < runState.completed;
+    const lines = calculationLines(mode, item);
+    const reached = complete ? lines : lines.slice(0, runState.visibleLines);
+    const character = mode === 'encrypt' ? item.character : String.fromCharCode(item.output);
+    return `<section class="technical-character"><h5>Character ${item.index}: '${escapeHtml(character)}'</h5><pre>${reached.map(line => `${line.number}  ${line.technical}`).join('\n')}</pre></section>`;
+  }).join('');
 }
 
 function setExecutionControls(mode, running, paused, hasExecution = running) {
@@ -203,6 +277,8 @@ function updateExecution(mode) {
   $('.progress-fill', workspace).style.width = `${completed / total * 100}%`;
   $('.status', workspace).textContent = runState.cancelled ? 'Cancelled' : completed === total ? 'Completed' : runState.paused ? 'Paused' : 'Executing…';
   renderCalculationRows(mode, runState);
+  renderTechnicalRows(mode, runState);
+  updateMathSetup(mode, mode === 'encrypt' ? runState.recipientKey : runState.privateKey);
   if (mode === 'encrypt') {
     const visible = runState.result.values.slice(0, completed);
     const visibleAscii = calculations.slice(0, visibleCount).map(item => item.input);
@@ -211,6 +287,8 @@ function updateExecution(mode) {
     $('#cipher-progress').textContent = `[${displayValues(visible)}${completed < total && visible.length ? ', …' : completed < total ? '…' : ''}]`;
   } else {
     const visible = runState.result.text.slice(0, completed);
+    const visibleCipher = calculations.slice(0, visibleCount).map(item => item.input);
+    $('#decrypt-encoding-values').textContent = visibleCipher.length ? JSON.stringify(visibleCipher) : 'Values appear as execution reaches each character.';
     $('#decrypt-output').textContent = visible || 'Recovered text appears as each value is processed.';
     $('#plain-progress').textContent = JSON.stringify(visible);
   }
@@ -261,6 +339,7 @@ async function runExecution(mode) {
   const runButton = $(`#run-${mode}`);
   clearTimeout(state.executions[mode]?.timer);
   state.executions[mode] = null;
+  updateMathSetup(mode);
   setExecutionControls(mode, false, true);
   runButton.disabled = true;
   $('.status', workspace).textContent = 'Preparing…';
@@ -269,13 +348,16 @@ async function runExecution(mode) {
   $('.progress-fill', workspace).style.width = '0%';
   if (mode === 'encrypt') {
     $('#encrypt-rows').innerHTML = '<p class="empty-state">Preparing the calculation sequence…</p>';
+    $('#technical-encrypt-rows').innerHTML = '<p class="empty-state">Technical steps appear as execution reaches each character.</p>';
     $('#encrypt-output').textContent = 'Encrypting…';
     $('#encoding-values').textContent = 'Your character codes will appear here.';
     $('#cipher-progress').textContent = '[]';
   } else {
     $('#decrypt-rows').innerHTML = '<p class="empty-state">Preparing the calculation sequence…</p>';
+    $('#technical-decrypt-rows').innerHTML = '<p class="empty-state">Technical steps appear as execution reaches each character.</p>';
     $('#decrypt-output').textContent = 'Decrypting…';
     $('#plain-progress').textContent = '""';
+    $('#decrypt-encoding-values').textContent = 'Values appear as execution reaches each character.';
   }
   try {
     const payload = mode === 'encrypt'
@@ -287,11 +369,13 @@ async function runExecution(mode) {
     if (mode === 'encrypt') {
       const recipient = result.recipient;
       $('#encrypt-params').innerHTML = `Recipient: <b>${escapeHtml(recipient.name)}</b> &nbsp; Public key (e, n) = (<b>${recipient.e}</b>, <b>${recipient.n}</b>)`;
+      updateMathSetup(mode, recipient);
     } else {
       $('#decrypt-params').innerHTML = `Private key parameters: &nbsp; d = <b>${state.keys.owner.d}</b> &nbsp; n = <b>${state.keys.owner.n}</b>`;
+      updateMathSetup(mode, state.keys.owner);
     }
     const speed = Number($('.speed', workspace).value);
-    state.executions[mode] = { id: ++executionSequence, result, calculations, completed: 0, characterStarted: false, visibleLines: 0, expandedCharacters: new Set(), paused: false, cancelled: false, completionNotified: false, speed, timer: null };
+    state.executions[mode] = { id: ++executionSequence, result, calculations, recipientKey: mode === 'encrypt' ? result.recipient : null, privateKey: mode === 'decrypt' ? state.keys.owner : null, completed: 0, characterStarted: false, visibleLines: 0, expandedCharacters: new Set(), paused: false, cancelled: false, completionNotified: false, speed, timer: null };
     if (mode === 'encrypt') { $('#encrypt-output').textContent = 'Encrypting…'; $('#cipher-progress').textContent = '[…]'; }
     else { $('#decrypt-output').textContent = 'Decrypting…'; $('#plain-progress').textContent = '"…"'; }
     updateExecution(mode); tick(mode, state.executions[mode].id);
@@ -299,11 +383,15 @@ async function runExecution(mode) {
     $('.status', workspace).textContent = 'Ready';
     if (mode === 'encrypt') {
       $('#encrypt-rows').innerHTML = '<p class="empty-state">Enter a message, choose a recipient, and encrypt to see the calculations.</p>';
+      $('#technical-encrypt-rows').innerHTML = '<p class="empty-state">Technical steps appear as execution reaches each character.</p>';
       $('#encrypt-output').textContent = 'Your ciphertext will appear here.';
     } else {
       $('#decrypt-rows').innerHTML = '<p class="empty-state">Paste ciphertext generated for your key and decrypt to follow each modular power.</p>';
+      $('#technical-decrypt-rows').innerHTML = '<p class="empty-state">Technical steps appear as execution reaches each character.</p>';
       $('#decrypt-output').textContent = 'Your recovered message will appear here.';
+      $('#decrypt-encoding-values').textContent = 'Values appear as execution reaches each character.';
     }
+    updateMathSetup(mode);
     setExecutionControls(mode, false, true);
     toast(error.message);
   } finally {
@@ -353,14 +441,18 @@ function resetExecution(mode) {
   $('.status', workspace).textContent = 'Ready';
   if (mode === 'encrypt') {
     $('#encrypt-rows').innerHTML = '<p class="empty-state">Enter a message, choose a recipient, and encrypt to see the calculations.</p>';
+    $('#technical-encrypt-rows').innerHTML = '<p class="empty-state">Technical steps appear as execution reaches each character.</p>';
     $('#encrypt-output').textContent = 'Your ciphertext will appear here.';
     $('#encoding-values').textContent = 'Your character codes will appear here.';
     $('#cipher-progress').textContent = '[]';
   } else {
     $('#decrypt-rows').innerHTML = '<p class="empty-state">Paste ciphertext generated for your key and decrypt to follow each modular power.</p>';
+    $('#technical-decrypt-rows').innerHTML = '<p class="empty-state">Technical steps appear as execution reaches each character.</p>';
     $('#decrypt-output').textContent = 'Your recovered message will appear here.';
     $('#plain-progress').textContent = '""';
+    $('#decrypt-encoding-values').textContent = 'Values appear as execution reaches each character.';
   }
+  updateMathSetup(mode);
 }
 
 function openFriendDialog(friend = null) {
@@ -378,6 +470,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('#ciphertext').addEventListener('input', () => { $('#cipher-count').textContent = $('#ciphertext').value.trim() ? $('#ciphertext').value.split(',').filter(x => x.trim()).length : 0; });
   $('#clear-plain').addEventListener('click', () => { $('#plaintext').value = ''; $('#plain-count').textContent = '0'; });
   $('#clear-cipher').addEventListener('click', () => { $('#ciphertext').value = ''; $('#cipher-count').textContent = '0'; });
+  $('#recipient-select').addEventListener('change', () => updateMathSetup('encrypt'));
   $$('.format').forEach(button => button.addEventListener('click', () => { state.format = button.dataset.format; $$('.format').forEach(item => item.classList.toggle('active', item === button)); const runState = state.executions.encrypt; if (runState) updateExecution('encrypt'); }));
   $$('.input-format').forEach(button => button.addEventListener('click', () => { state.inputFormat = button.dataset.format; $('#cipher-format-label').textContent = button.dataset.format === 'hex' ? 'Hexadecimal' : 'Decimal'; $$('.input-format').forEach(item => item.classList.toggle('active', item === button)); }));
   $('#run-encrypt').addEventListener('click', () => runExecution('encrypt'));

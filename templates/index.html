@@ -34,7 +34,27 @@
           <div class="progress-info"><span class="status">Ready</span><span class="position">Character 0 of 0</span><b class="percent">0%</b></div><div class="progress-track"><div class="progress-fill"></div></div>
         </article>
       </div>
-      <article class="panel log-panel"><h2><span class="title-icon">▤</span> Execution Log — Encryption</h2><div class="log-body" id="encrypt-log"><p class="log-comment">// RSA Encryption Execution</p><p class="log-comment">// Operation: C = M<sup>e</sup> mod n</p><div class="callout" id="encrypt-recipient">Recipient: <select id="recipient-select"><option value="owner">My Key (You)</option></select></div><div class="key-summary" id="encrypt-params"></div><h3>[ Character Encoding (ASCII) ]</h3><pre class="encoding-values" id="encoding-values">Your character codes will appear here.</pre><h3>[ Modular Exponentiation ]</h3><div id="encrypt-rows" class="calculation-rows"><p class="empty-state">Enter a message, choose a recipient, and encrypt to see the calculations.</p></div><h3>[ Ciphertext Progress ]</h3><pre class="encoding-values" id="cipher-progress">[]</pre></div></article>
+      <article class="panel log-panel"><h2><span class="title-icon">▤</span> Execution Log — Encryption</h2><div class="log-body math-document" id="encrypt-log">
+        <section class="math-setup" aria-labelledby="encrypt-setup-title">
+          <p class="math-kicker" id="encrypt-setup-title">RSA encryption rule</p>
+          <div class="display-equation">C = M<sup>e</sup> mod n</div>
+          <div class="solution-recipient" id="encrypt-recipient">Recipient: <select id="recipient-select"><option value="owner">My Key (You)</option></select></div>
+          <table class="variable-reference"><thead><tr><th>Symbol</th><th>Meaning</th><th>Value</th></tr></thead><tbody>
+            <tr><th>M</th><td>ASCII value of plaintext character</td><td id="encrypt-variable-m">Changes per character</td></tr>
+            <tr><th>e</th><td>Recipient’s public exponent</td><td id="encrypt-variable-e">—</td></tr>
+            <tr><th>n</th><td>Recipient’s modulus</td><td id="encrypt-variable-n">—</td></tr>
+            <tr><th>C</th><td>Encrypted character value</td><td id="encrypt-variable-c">To be calculated</td></tr>
+          </tbody></table>
+        </section>
+        <section class="solution-section"><h3>Character-by-character solution</h3><div id="encrypt-rows" class="character-solutions"><p class="empty-state">Enter a message and choose a recipient to begin.</p></div></section>
+        <section class="solution-section progress-section"><h3>Ciphertext progress</h3><pre class="encoding-values" id="cipher-progress">[]</pre></section>
+        <details class="technical-details"><summary>Technical Execution Details</summary><div class="technical-content">
+          <p class="technical-formula">// RSA encryption: C = M<sup>e</sup> mod n</p>
+          <div class="key-summary" id="encrypt-params"></div>
+          <h4>Character encoding (ASCII)</h4><pre class="encoding-values" id="encoding-values">Your character codes will appear here.</pre>
+          <h4>Backend calculation trace</h4><div id="technical-encrypt-rows" class="technical-rows"><p class="empty-state">Technical steps appear as execution reaches each character.</p></div>
+        </div></details>
+      </div></article>
     </section>
 
     <section class="view workspace-view hidden" id="view-decrypt" data-mode="decrypt">
@@ -46,7 +66,26 @@
         <article class="panel output-panel"><h2><span class="title-icon">▤</span> Plaintext <span class="muted">(Decrypted Output)</span></h2><div class="output-text mono" id="decrypt-output">Your recovered message will appear here.</div></article>
         <article class="panel controls-panel"><div class="control-row"><button class="primary" id="run-decrypt">♧ &nbsp; Decrypt</button><button id="pause-decrypt" disabled>Ⅱ &nbsp; Pause</button><button id="step-decrypt" disabled>⏭ &nbsp; Step</button><button id="cancel-decrypt" disabled>✕ &nbsp; Cancel</button><button id="complete-decrypt" disabled>✓ &nbsp; Complete</button><button id="reset-decrypt" disabled>⟲ &nbsp; Reset</button><label class="speed-control">Speed <select class="speed"><option value="1500">Slow</option><option value="700" selected>Normal</option><option value="220">Fast</option></select></label></div><div class="progress-info"><span class="status">Ready</span><span class="position">Character 0 of 0</span><b class="percent">0%</b></div><div class="progress-track"><div class="progress-fill"></div></div></article>
       </div>
-      <article class="panel log-panel"><h2><span class="title-icon">▤</span> Execution Log — Decryption</h2><div class="log-body" id="decrypt-log"><p class="log-comment">// RSA Decryption Execution</p><p class="log-comment">// Operation: M = C<sup>d</sup> mod n</p><div class="key-summary" id="decrypt-params"></div><h3>[ Decryption Process ]</h3><div id="decrypt-rows" class="calculation-rows"><p class="empty-state">Paste ciphertext generated for your key and decrypt to follow each modular power.</p></div><h3>[ Final Plaintext Progress ]</h3><pre class="encoding-values" id="plain-progress">""</pre></div></article>
+      <article class="panel log-panel"><h2><span class="title-icon">▤</span> Execution Log — Decryption</h2><div class="log-body math-document" id="decrypt-log">
+        <section class="math-setup" aria-labelledby="decrypt-setup-title">
+          <p class="math-kicker" id="decrypt-setup-title">RSA decryption rule</p>
+          <div class="display-equation">M = C<sup>d</sup> mod n</div>
+          <table class="variable-reference"><thead><tr><th>Symbol</th><th>Meaning</th><th>Value</th></tr></thead><tbody>
+            <tr><th>C</th><td>Ciphertext value for current character</td><td id="decrypt-variable-c">Changes per character</td></tr>
+            <tr><th>d</th><td>Owner’s private exponent</td><td id="decrypt-variable-d">—</td></tr>
+            <tr><th>n</th><td>Owner’s modulus</td><td id="decrypt-variable-n">—</td></tr>
+            <tr><th>M</th><td>Recovered ASCII value</td><td id="decrypt-variable-m">To be calculated</td></tr>
+          </tbody></table>
+        </section>
+        <section class="solution-section"><h3>Character-by-character solution</h3><div id="decrypt-rows" class="character-solutions"><p class="empty-state">Paste ciphertext generated for your key to begin.</p></div></section>
+        <section class="solution-section progress-section"><h3>Recovered plaintext progress</h3><pre class="encoding-values" id="plain-progress">""</pre></section>
+        <details class="technical-details"><summary>Technical Execution Details</summary><div class="technical-content">
+          <p class="technical-formula">// RSA decryption: M = C<sup>d</sup> mod n</p>
+          <div class="key-summary" id="decrypt-params"></div>
+          <h4>Ciphertext input (decimal values)</h4><pre class="encoding-values" id="decrypt-encoding-values">Values appear as execution reaches each character.</pre>
+          <h4>Backend calculation trace</h4><div id="technical-decrypt-rows" class="technical-rows"><p class="empty-state">Technical steps appear as execution reaches each character.</p></div>
+        </div></details>
+      </div></article>
     </section>
 
     <section class="view key-view hidden" id="view-keys">

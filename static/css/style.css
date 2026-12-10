@@ -392,3 +392,85 @@ body.dark .dialog-heading .icon-button { color: var(--text); background: var(--c
   .tab { padding: 9px 10px; font-size: 12px; }
   .main-nav .nav-button { padding-inline: 4px; }
 }
+
+/* Textbook-style RSA solution document */
+.math-document { padding: 0 16px 18px; }
+.math-setup { padding: 17px 2px 15px; border-bottom: 1px solid var(--border); }
+.math-kicker { margin: 0 0 5px; color: var(--muted); font: 600 11px/1.4 var(--sans); letter-spacing: .09em; text-transform: uppercase; }
+.display-equation { margin: 0 0 12px; color: var(--nav); font: 500 28px/1.35 "Cambria Math", Georgia, serif; }
+.display-equation sup, .equation-line sup { font-size: .68em; }
+.solution-recipient { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; color: var(--muted); font: 12px var(--sans); }
+.solution-recipient select { max-width: 100%; padding: 5px 8px; color: var(--text); background: #fff; border: 1px solid var(--border); border-radius: 3px; }
+.variable-reference { width: 100%; border-collapse: collapse; table-layout: fixed; font: 12px/1.45 var(--sans); }
+.variable-reference th, .variable-reference td { padding: 7px 9px; text-align: left; vertical-align: top; border-bottom: 1px solid #e7ebf0; }
+.variable-reference thead th { color: #fff; background: var(--primary); font-weight: 600; }
+.variable-reference thead th:first-child { width: 15%; }
+.variable-reference thead th:last-child { width: 29%; }
+.variable-reference tbody th { color: var(--primary); font: 600 13px var(--mono); }
+.variable-reference td:last-child { color: var(--text); font-family: var(--mono); overflow-wrap: anywhere; }
+.solution-section { padding: 12px 0 2px; }
+.math-document .solution-section > h3 { margin: 0 0 8px; color: var(--nav); font: 600 14px/1.4 var(--sans); letter-spacing: 0; }
+.character-solutions { display: flex; flex-direction: column; }
+.solution-character { border-top: 1px solid var(--border); }
+.solution-character:last-child { border-bottom: 1px solid var(--border); }
+.solution-character.current { background: #f7f9fc; }
+.solution-toggle { display: flex; align-items: center; gap: 9px; width: 100%; padding: 10px 8px; color: var(--nav); text-align: left; background: transparent; border: 0; font: 600 12px/1.4 var(--sans); }
+.solution-toggle:hover { background: #f4f7fa; }
+.solution-chevron { width: 14px; flex: 0 0 14px; color: var(--primary); font-size: 14px; }
+.solution-heading { flex: 1; }
+.character-mark { color: var(--text); font-family: var(--mono); font-weight: 500; }
+.solution-result { color: var(--muted); font: 500 11px var(--mono); white-space: nowrap; }
+.solution-character.completed .solution-result { color: var(--success); }
+.solution-character.current .solution-result { color: var(--primary); }
+.solution-body { display: none; padding: 0 10px 12px 31px; }
+.solution-character.expanded .solution-body { display: block; }
+.math-phase { margin: 8px 0 12px; }
+.math-phase h4 { margin: 0 0 4px; color: var(--muted); font: 600 10px/1.4 var(--sans); letter-spacing: .07em; text-transform: uppercase; }
+.equation-line { margin: 0; color: var(--text); font: 15px/1.55 "Cambria Math", Georgia, serif; overflow-wrap: anywhere; }
+.math-table-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--border); }
+.math-steps-table { width: 100%; min-width: 410px; border-collapse: collapse; font: 11px/1.45 var(--sans); }
+.math-steps-table th { padding: 6px 8px; color: var(--nav); background: #f1f4f8; border-bottom: 1px solid var(--border); text-align: left; font-weight: 600; }
+.math-steps-table td { padding: 7px 8px; vertical-align: top; border-bottom: 1px solid #e8edf2; }
+.math-steps-table tr:last-child td { border-bottom: 0; }
+.math-steps-table .step-cell { width: 42px; color: var(--primary); font: 500 11px var(--mono); }
+.operation-text, .square-text { display: block; overflow-wrap: anywhere; font: 11px/1.6 var(--mono); }
+.square-text { margin-top: 3px; color: var(--muted); }
+.operation-result { width: 72px; color: var(--success); font: 600 12px var(--mono); }
+.bit-label { display: inline-block; margin-bottom: 2px; color: var(--muted); font: 10px var(--sans); }
+.final-answer { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 12px; padding: 10px 12px; color: #175a3b; background: var(--success-bg); border-left: 3px solid var(--success); }
+.final-answer span { color: #3e7257; font: 600 10px var(--sans); letter-spacing: .07em; text-transform: uppercase; }
+.final-answer strong { font: 600 19px/1.35 "Cambria Math", Georgia, serif; overflow-wrap: anywhere; }
+.progress-section { border-top: 1px solid var(--border); }
+.progress-section .encoding-values { margin-bottom: 2px; }
+.technical-details { margin-top: 13px; border-top: 1px solid var(--border); color: var(--muted); font: 12px var(--sans); }
+.technical-details summary { padding: 10px 2px; color: var(--primary); cursor: pointer; font-weight: 600; }
+.technical-details summary:hover { color: var(--nav); }
+.technical-content { padding: 2px 0 8px; }
+.technical-content h4 { margin: 12px 0 5px; color: var(--nav); font: 600 11px var(--sans); }
+.technical-content .key-summary { margin-block: 7px; }
+.technical-formula { margin: 0; font: 11px var(--mono); }
+.technical-character { padding: 8px 0; border-top: 1px solid #e7ebf0; }
+.technical-character h5 { margin: 0 0 4px; color: var(--primary); font: 600 11px var(--sans); }
+.technical-character pre { margin: 0; color: #46566c; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 10px; line-height: 1.55; }
+
+@media (max-width: 800px) {
+  .math-document { padding-inline: 13px; }
+  .display-equation { font-size: 25px; }
+}
+@media (max-width: 520px) {
+  .math-document { padding-inline: 10px; }
+  .math-setup { padding-top: 13px; }
+  .display-equation { font-size: 23px; }
+  .variable-reference { font-size: 10px; }
+  .variable-reference th, .variable-reference td { padding: 6px 5px; }
+  .variable-reference thead th:first-child { width: 14%; }
+  .variable-reference thead th:last-child { width: 30%; }
+  .solution-body { padding-left: 23px; }
+  .solution-toggle { gap: 6px; padding-inline: 5px; }
+  .solution-result { font-size: 9px; }
+  .equation-line { font-size: 14px; }
+  .math-steps-table { min-width: 370px; font-size: 10px; }
+  .operation-text, .square-text { font-size: 10px; }
+  .operation-result { width: 55px; font-size: 10px; }
+  .final-answer strong { font-size: 17px; }
+}

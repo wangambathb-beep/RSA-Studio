@@ -5,7 +5,38 @@
   <title>RSA Studio — Encryption &amp; Decryption</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
-<body>
+<body class="auth-required">
+  <section class="auth-screen" id="auth-screen" aria-labelledby="auth-title">
+    <div class="auth-card">
+      <p class="auth-kicker">RSA Studio</p><h1 id="auth-title">Sign in to your cryptography workspace</h1>
+      <p class="auth-copy">Create an account to manage your key archive and portable encrypted messages.</p>
+      <form id="login-form" class="auth-form">
+        <label>Username or email<input id="login-identifier" autocomplete="username" required></label>
+        <label>Password<input id="login-password" type="password" autocomplete="current-password" required></label>
+        <button class="primary auth-submit" type="submit">Sign in</button>
+      </form>
+      <form id="register-form" class="auth-form hidden">
+        <label>Username<input id="register-username" minlength="3" maxlength="32" autocomplete="username" required></label>
+        <label>Email address<input id="register-email" type="email" autocomplete="email" required></label>
+        <label>Password<input id="register-password" type="password" minlength="10" autocomplete="new-password" required></label>
+        <label>Confirm password<input id="register-confirm" type="password" minlength="10" autocomplete="new-password" required></label>
+        <button class="primary auth-submit" type="submit">Create account</button>
+      </form>
+      <p id="auth-error" class="auth-error" role="alert"></p>
+      <button class="text-button auth-switch" id="auth-switch" type="button">Create an account</button>
+      <p class="auth-note">RSA Studio is an educational demonstration and is not suitable for protecting real communications.</p>
+    </div>
+  </section>
+  <dialog id="legacy-import-dialog"><form id="legacy-import-form" method="dialog">
+    <div class="dialog-heading"><h2>Existing local keys found</h2></div>
+    <p id="legacy-import-summary">Your existing local RSA data can be moved into this account.</p>
+    <label>Confirm your account password<input id="legacy-import-password" type="password" required autocomplete="current-password"></label>
+    <p class="hint">Import keeps the original RSA values, protects the private key, and moves saved public keys to your contacts. Start fresh leaves the legacy data untouched.</p>
+    <div class="dialog-actions"><button type="button" id="legacy-start-fresh">Start fresh</button><button class="primary" id="legacy-import-continue" type="submit">Import existing data</button></div>
+  </form></dialog>
+  <dialog id="confirm-keys-dialog"><form id="confirm-keys-form" method="dialog"><div class="dialog-heading"><h2>Confirm Selected Key Pairs</h2><button type="button" class="icon-button" id="confirm-keys-close" aria-label="Close">×</button></div><p>You are saving the selected keys to your archive. The chosen active key will replace the current active key; the previous active key will be archived. Previously encrypted messages remain associated with their original Key IDs. Other temporary candidates will be discarded.</p><label>Account password<input id="confirm-keys-password" type="password" required autocomplete="current-password"></label><div class="dialog-actions"><button type="button" id="confirm-keys-cancel">Cancel</button><button class="primary" id="confirm-keys-submit" type="submit">Authenticate &amp; Save</button></div></form></dialog>
+  <dialog id="key-limit-dialog"><div class="dialog-heading"><h2>Key Archive Limit Reached</h2><button type="button" class="icon-button" id="key-limit-close" aria-label="Close">×</button></div><p>Your key archive is currently full (10/10). Remove an archived key pair before saving another. Permanently deleting a private key can make older messages impossible to decrypt.</p><div class="dialog-actions"><button class="primary" type="button" id="manage-archive">Manage Key Archive</button><button type="button" id="key-limit-cancel">Cancel</button></div></dialog>
+  <dialog id="key-log-unlock-dialog"><form id="key-log-unlock-form" method="dialog"><div class="dialog-heading"><h2>Unlock Key Generation Log</h2><button type="button" class="icon-button" id="key-log-unlock-close" aria-label="Close">×</button></div><p>Enter your account password to inspect the original key-generation calculations.</p><label>Account password<input id="key-log-password" type="password" required autocomplete="current-password"></label><div class="dialog-actions"><button type="button" id="key-log-unlock-cancel">Cancel</button><button class="primary" type="submit">Unlock calculations</button></div></form></dialog>
   <header class="topbar">
     <a class="brand" href="#encrypt" aria-label="RSA Studio home"><span class="code-icon">&lt;/&gt;</span><b>RSA Studio</b></a>
     <span class="brand-divider"></span><span class="subtitle">RSA Encryption &amp; Decryption</span>
@@ -14,6 +45,7 @@
       <button class="nav-button" data-view="decrypt"><span>♧</span> Decrypt</button>
       <button class="nav-button" data-view="keys"><span>⚿</span> Key Management</button>
     </nav>
+    <div class="account-controls hidden" id="account-controls"><span id="current-account"></span><button class="account-logout" id="logout-button" type="button">Sign out</button></div>
     <button class="icon-button" id="settings-open" aria-label="Settings">⚙</button>
   </header>
 
@@ -28,11 +60,14 @@
         <article class="panel output-panel">
           <div class="panel-heading"><h2><span class="title-icon">▤</span> Ciphertext <span class="muted">(Encrypted Output)</span></h2><div class="segmented"><button class="format active" data-format="decimal">Decimal</button><button class="format" data-format="hex">Hex</button></div></div>
           <div class="output-text mono" id="encrypt-output">Your ciphertext will appear here.</div>
+          <div class="message-information hidden" id="message-information"></div>
+          <div class="sharing-actions hidden" id="sharing-actions"><button class="primary" id="copy-package">Copy Encrypted Message</button><button id="share-link">Share Link</button><button id="copy-ciphertext">Copy Ciphertext Only</button><button id="download-package">Download TXT</button></div>
         </article>
         <article class="panel controls-panel">
           <div class="control-row"><button class="primary" id="run-encrypt">▣ &nbsp; Encrypt</button><button id="pause-encrypt" disabled>Ⅱ &nbsp; Pause</button><button id="step-encrypt" disabled>⏭ &nbsp; Step</button><button id="cancel-encrypt" disabled>✕ &nbsp; Cancel</button><button id="complete-encrypt" disabled>✓ &nbsp; Complete</button><button id="reset-encrypt" disabled>⟲ &nbsp; Reset</button><label class="speed-control">Speed <select class="speed"><option value="1500">Slow</option><option value="700" selected>Normal</option><option value="220">Fast</option></select></label></div>
           <div class="progress-info"><span class="status">Ready</span><span class="position">Character 0 of 0</span><b class="percent">0%</b></div><div class="progress-track"><div class="progress-fill"></div></div>
         </article>
+        <article class="panel work-log-panel"><h2>Work Log — Encryption</h2><div id="work-log-encrypt"><p class="empty-state">Sign in to view your operations.</p></div></article>
       </div>
       <article class="panel log-panel"><h2><span class="title-icon">▤</span> Execution Log — Encryption</h2><div class="log-body math-document" id="encrypt-log">
         <section class="math-setup" aria-labelledby="encrypt-setup-title">
@@ -61,10 +96,11 @@
       <div class="left-column">
         <article class="panel input-panel">
           <div class="panel-heading"><h2><span class="title-icon">▤</span> Ciphertext <span class="muted">(Message to Decrypt)</span></h2><div class="segmented"><button class="input-format active" data-format="decimal">Decimal</button><button class="input-format" data-format="hex">Hex</button></div></div>
-          <textarea id="ciphertext" placeholder="Paste comma-separated decimal ciphertext…" spellcheck="false"></textarea><footer class="panel-footer"><span>Values: <b id="cipher-count">0</b></span><span>Format: <b id="cipher-format-label">Decimal</b></span><button class="text-button" id="clear-cipher">Clear</button></footer>
+          <textarea id="ciphertext" placeholder="Paste an RSA Studio message package or comma-separated ciphertext…" spellcheck="false"></textarea><div id="decrypt-package-information" class="message-information hidden"></div><footer class="panel-footer"><span>Values: <b id="cipher-count">0</b></span><span>Format: <b id="cipher-format-label">Decimal or package</b></span><button class="text-button" id="clear-cipher">Clear</button></footer>
         </article>
         <article class="panel output-panel"><h2><span class="title-icon">▤</span> Plaintext <span class="muted">(Decrypted Output)</span></h2><div class="output-text mono" id="decrypt-output">Your recovered message will appear here.</div></article>
-        <article class="panel controls-panel"><div class="control-row"><button class="primary" id="run-decrypt">♧ &nbsp; Decrypt</button><button id="pause-decrypt" disabled>Ⅱ &nbsp; Pause</button><button id="step-decrypt" disabled>⏭ &nbsp; Step</button><button id="cancel-decrypt" disabled>✕ &nbsp; Cancel</button><button id="complete-decrypt" disabled>✓ &nbsp; Complete</button><button id="reset-decrypt" disabled>⟲ &nbsp; Reset</button><label class="speed-control">Speed <select class="speed"><option value="1500">Slow</option><option value="700" selected>Normal</option><option value="220">Fast</option></select></label></div><div class="progress-info"><span class="status">Ready</span><span class="position">Character 0 of 0</span><b class="percent">0%</b></div><div class="progress-track"><div class="progress-fill"></div></div></article>
+        <article class="panel controls-panel"><div class="control-row"><button class="primary" id="run-decrypt">♧ &nbsp; Decrypt</button><button id="pause-decrypt" disabled>Ⅱ &nbsp; Pause</button><button id="step-decrypt" disabled>⏭ &nbsp; Step</button><button id="cancel-decrypt" disabled>✕ &nbsp; Cancel</button><button id="complete-decrypt" disabled>✓ &nbsp; Complete</button><button id="reset-decrypt" disabled>⟲ &nbsp; Reset</button><label class="speed-control">Speed <select class="speed"><option value="1500">Slow</option><option value="700" selected>Normal</option><option value="220">Fast</option></select></label></div><div class="progress-info"><span class="status">Ready</span><span class="position">Character 0 of 0</span><b class="percent">0%</b></div><div class="progress-track"><div class="progress-fill"></div></div><label class="unlock-password">Private-key password<input id="decrypt-password" type="password" autocomplete="current-password" placeholder="Enter your account password to unlock this key"></label></article>
+        <article class="panel work-log-panel"><h2>Work Log — Decryption</h2><div id="work-log-decrypt"><p class="empty-state">Sign in to view your operations.</p></div></article>
       </div>
       <article class="panel log-panel"><h2><span class="title-icon">▤</span> Execution Log — Decryption</h2><div class="log-body math-document" id="decrypt-log">
         <section class="math-setup" aria-labelledby="decrypt-setup-title">
@@ -89,14 +125,14 @@
     </section>
 
     <section class="view key-view hidden" id="view-keys">
-      <aside class="panel key-sidebar"><div class="key-intro"><h1><span class="title-icon">⚿</span> Key Management</h1><p>Manage your RSA key sets and your friends’ public keys.</p></div><button class="primary wide" id="generate-keys">⊕ &nbsp; Generate My Keys</button><h2 class="sidebar-heading"><span class="title-icon">♧</span> Saved Key Sets</h2><input id="friend-search" class="search" placeholder="⌕  Search by name…"><div id="saved-keys" class="saved-list"></div><button id="add-friend-open" class="secondary wide">＋ &nbsp; Add a friend’s public key</button></aside>
+      <aside class="panel key-sidebar"><div class="key-intro"><h1><span class="title-icon">⚿</span> Key Management</h1><p>Manage temporary candidates, your protected key archive, and saved public contacts.</p></div><button class="primary wide" id="generate-keys">⊕ &nbsp; Generate Candidate</button><div class="archive-counter" id="archive-counter">0 / 10 key pairs</div><h2 class="sidebar-heading">Temporary Candidates</h2><div id="temporary-candidates" class="temporary-candidates"><p class="empty-state">No temporary candidates.</p></div><div class="candidate-actions"><button id="confirm-candidates" class="primary wide" disabled>Confirm &amp; Save Selected Keys</button><button id="clear-candidates" class="secondary wide" disabled>Clear Candidates</button></div><h2 class="sidebar-heading"><span class="title-icon">♧</span> Saved Public Keys</h2><input id="friend-search" class="search" placeholder="⌕  Search by name…"><div id="saved-keys" class="saved-list"></div><button id="add-friend-open" class="secondary wide">＋ &nbsp; Add a public key</button></aside>
       <article class="panel key-detail"><h2><span class="title-icon">♙</span> <span id="selected-title">Selected Key Set — My Key (You)</span></h2><div id="key-cards" class="key-cards"><div class="empty-key">Generate your first key pair to see the public and private keys here.</div></div><div class="tabs"><button class="tab active" data-tab="generation">▤ &nbsp; Key Generation Log</button><button class="tab" data-tab="information">ⓘ &nbsp; Key Information</button></div><div class="tab-panel" id="generation-tab"><div id="key-log" class="key-log"><p class="log-comment">// Generate your key pair to inspect every step.</p></div><div class="success-banner hidden" id="key-success">✓ &nbsp; Key generation completed successfully.</div></div><div class="tab-panel hidden" id="information-tab"></div></article>
     </section>
   </main>
   <p class="disclaimer">RSA Studio is a textbook demonstration. Its small-prime, character-by-character RSA is not suitable for protecting real communications.</p>
 
-  <dialog id="friend-dialog"><form id="friend-form" method="dialog"><div class="dialog-heading"><h2 id="friend-dialog-title">Add a public key</h2><button type="button" class="icon-button" id="friend-close" aria-label="Close">×</button></div><input type="hidden" id="friend-id"><label>Name<input id="friend-name" maxlength="50" required placeholder="e.g. Alex"></label><label>Public exponent (e)<input id="friend-e" type="number" min="1" required></label><label>Modulus (n)<input id="friend-n" type="number" min="128" required></label><p class="hint">Ask your friend to share their public key (e, n). Their private key stays with them.</p><div class="dialog-actions"><button type="button" id="friend-cancel">Cancel</button><button class="primary" type="submit">Save public key</button></div></form></dialog>
-  <dialog id="settings-dialog"><form method="dialog"><div class="dialog-heading"><h2>Settings</h2><button type="button" class="icon-button" id="settings-close" aria-label="Close">×</button></div><label>Default execution speed<select id="default-speed"><option value="1500">Slow</option><option value="700">Normal</option><option value="220">Fast</option></select></label><label>Default ciphertext format<select id="default-format"><option value="decimal">Decimal</option><option value="hex">Hexadecimal</option></select></label><label class="check-label"><input id="dark-theme" type="checkbox"> Dark theme</label><div class="dialog-actions"><button type="button" class="danger" id="reset-data">Reset demonstration data</button><button class="primary" id="settings-close-submit">Done</button></div></form></dialog>
+  <dialog id="friend-dialog"><form id="friend-form" method="dialog"><div class="dialog-heading"><h2 id="friend-dialog-title">Add a public key</h2><button type="button" class="icon-button" id="friend-close" aria-label="Close">×</button></div><input type="hidden" id="friend-id"><label>Name<input id="friend-name" maxlength="50" required placeholder="e.g. Alex"></label><label>Public exponent (e)<input id="friend-e" type="number" min="1" required></label><label>Modulus (n)<input id="friend-n" type="number" min="128" required></label><label>Recipient Key ID<input id="friend-key-id" placeholder="K…"></label><label>Paste public key package (optional)<textarea id="friend-package" rows="4" placeholder="Paste the complete RSA Studio public key package"></textarea></label><p class="hint">Pasting a public key package fills its exact (e, n) values and original Key ID. Their private key stays with them.</p><div class="dialog-actions"><button type="button" id="friend-cancel">Cancel</button><button class="primary" type="submit">Save public key</button></div></form></dialog>
+  <dialog id="settings-dialog"><form method="dialog"><div class="dialog-heading"><h2>Settings</h2><button type="button" class="icon-button" id="settings-close" aria-label="Close">×</button></div><label>Default execution speed<select id="default-speed"><option value="1500">Slow</option><option value="700">Normal</option><option value="220">Fast</option></select></label><label>Default ciphertext format<select id="default-format"><option value="decimal">Decimal</option><option value="hex">Hexadecimal</option></select></label><label class="check-label"><input id="dark-theme" type="checkbox"> Dark theme</label><hr><h3>Change account password</h3><label>Current password<input id="password-current" type="password" autocomplete="current-password"></label><label>New password<input id="password-new" type="password" minlength="10" autocomplete="new-password"></label><label>Confirm new password<input id="password-confirm" type="password" minlength="10" autocomplete="new-password"></label><button type="button" id="password-update">Change password</button><p class="hint">All archived private keys are re-encrypted atomically when the password changes.</p><p class="hint">Manage contacts and archived keys from Key Management. Active keys cannot be deleted.</p><div class="dialog-actions"><button class="primary" id="settings-close-submit">Done</button></div></form></dialog>
   <div id="toast" role="status" class="toast"></div>
-  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/main.js', v='auth-flow-2') }}"></script>
 </body></html>
